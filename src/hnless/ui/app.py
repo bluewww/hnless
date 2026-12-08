@@ -12,18 +12,20 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
-from textual import work
+from textual import events, work
 from textual.app import App, SuspendNotSupported
 from textual.binding import BindingType
 from textual.reactive import reactive
+from textual.screen import ModalScreen, Screen
 
 from hnless.api import HNError
 from hnless.config import Config
 from hnless.models import Feed, Item, ItemType
 from hnless.services import Services
 from hnless.ui.keys import KeyDispatcher
+from hnless.ui.mouse import BACK_BUTTON, FORWARD_BUTTON, patch_parser
 from hnless.ui.screens.base import VimScreen
 from hnless.ui.screens.dialogs import LinkPicker, LoginScreen, SubmitScreen
 from hnless.ui.screens.help import HelpScreen
@@ -80,6 +82,9 @@ class HackerNewsApp(App[None]):
         self.keys = KeyDispatcher(self.config.keymap, self.config.timeoutlen / 1000)
         self._start = start or Start()
         self._warnings = list(warnings)
+        self._forward: list[tuple[Screen[Any], Screen[Any]]] = []
+        """Screens closed with `back`, each with the screen it went back to."""
+        patch_parser()
 
     def on_mount(self) -> None:
         for theme in THEMES:
@@ -124,17 +129,64 @@ class HackerNewsApp(App[None]):
                 return
         self.notify(text, severity=severity)
 
+    async def on_event(self, event: events.Event) -> None:
+        # The side buttons of a mouse go back and forward. Catch them here,
+        # before Textual turns them into clicks on the widget under the mouse.
+        if isinstance(event, events.MouseDown | events.MouseUp) and event.button in (
+            BACK_BUTTON,
+            FORWARD_BUTTON,
+        ):
+            if isinstance(event, events.MouseDown):
+                await self._mouse_back_or_forward(forward=event.button == FORWARD_BUTTON)
+            return
+        await super().on_event(event)
+
+    async def _mouse_back_or_forward(self, *, forward: bool) -> None:
+        """Like `back` and `forward`, but never quit, as a browser doesn't."""
+        screen = self.screen
+        if not isinstance(screen, VimScreen):
+            return  # a dialog with text fields, like the login
+        modal = isinstance(screen, ModalScreen)
+        if forward and not modal:
+            await screen.run_vim_action("forward", None)
+        elif not forward and (modal or len(self.screen_stack) > 2):
+            await screen.run_vim_action("back", None)
+
     async def action_back(self) -> None:
-        if len(self.screen_stack) > 2:
-            self.pop_screen()
-        else:
+        if len(self.screen_stack) <= 2:
             self.exit()
+            return
+        screen = self.screen
+        if isinstance(screen, VimScreen) and not isinstance(screen, ModalScreen):
+            # An installed screen is not removed when it is popped. So `forward`
+            # brings it back as it was, with the same cursor and folds.
+            self.install_screen(screen, f"forward-{id(screen)}")
+            self._forward.append((self.screen_stack[-2], screen))
+        self.pop_screen()
+
+    def action_forward(self) -> None:
+        if not self._forward or self._forward[-1][0] is not self.screen:
+            # Nothing kept, or the screen it went back to was closed since.
+            self.forget_forward()
+            self.show_message("Nothing to go forward to")
+            return
+        screen = self._forward.pop()[1]
+        self.uninstall_screen(screen)
+        self.push_screen(screen)
+
+    def forget_forward(self) -> None:
+        """Drop the screens kept for `forward`, like a browser does on a new page."""
+        for _, screen in self._forward:
+            self.uninstall_screen(screen)
+            screen.remove()
+        self._forward.clear()
 
     def action_help(self) -> None:
         if not isinstance(self.screen, HelpScreen):
             self.push_screen(HelpScreen())
 
     def action_goto_home(self) -> None:
+        self.forget_forward()
         while len(self.screen_stack) > 2:
             self.pop_screen()
 

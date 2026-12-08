@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from rich.console import Console
 from textual import events
+from textual._xterm_parser import XTermParser
 from textual.pilot import Pilot
 from textual.screen import Screen
 from textual.worker import WorkerCancelled
@@ -25,6 +26,7 @@ from hnless.keymap import parse_keys
 from hnless.models import CommentNode, Feed
 from hnless.services import Services
 from hnless.ui.app import HackerNewsApp, Start
+from hnless.ui.mouse import BACK_BUTTON, FORWARD_BUTTON, patch_parser
 from hnless.ui.screens.dialogs import ComposeScreen, LinkPicker, LoginScreen
 from hnless.ui.screens.help import HelpScreen
 from hnless.ui.screens.lists import FeedScreen
@@ -125,6 +127,12 @@ def rendered(widget: ItemList, index: int) -> str:
     return console.export_text()
 
 
+def side_button(app: HackerNewsApp, button: int) -> None:
+    """Press and release a mouse button over the list, as the terminal driver sends it."""
+    for event_class in (events.MouseDown, events.MouseUp):
+        app.post_message(event_class(None, 10, 10, 0, 0, button, False, False, False))
+
+
 def item_list(app: HackerNewsApp) -> ItemList:
     return app.screen.query_one(ItemList)
 
@@ -211,6 +219,53 @@ async def test_clicking_a_tab_selects_it(make_app: AppFactory) -> None:
         await pilot.click(list(current(app).query(Tab))[1])
         await settle(pilot)
         assert all(item.is_comment for item in item_list(app).entries)
+
+
+def test_parser_reports_the_side_buttons() -> None:
+    patch_parser()
+    parser = XTermParser()
+    sequences = ["\x1b[<128;10;5M", "\x1b[<129;10;5m", "\x1b[<0;10;5M", "\x1b[<65;10;5M"]
+    parsed = [event for sequence in sequences for event in parser.feed(sequence)]
+    assert [(type(event), getattr(event, "button", None)) for event in parsed] == [
+        (events.MouseDown, BACK_BUTTON),
+        (events.MouseUp, FORWARD_BUTTON),
+        (events.MouseDown, 1),
+        (events.MouseScrollDown, 0),
+    ]
+
+
+async def test_side_buttons_go_back_and_forward(make_app: AppFactory) -> None:
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(pilot)
+        await keys(pilot, "<CR>")
+        thread = current(app)
+        assert isinstance(thread, ThreadScreen)
+        await keys(pilot, "j", "za")
+        cursor, folded = comments(app).cursor, thread.thread.folded_ids()
+        side_button(app, BACK_BUTTON)
+        await settle(pilot)
+        assert isinstance(current(app), FeedScreen)
+        side_button(app, BACK_BUTTON)  # on the first screen it does nothing, it doesn't quit
+        await settle(pilot)
+        assert isinstance(current(app), FeedScreen)
+        assert item_list(app).cursor == 0  # and it is not a click on the list
+        side_button(app, FORWARD_BUTTON)
+        await settle(pilot)
+        assert folded
+        assert thread.thread.folded_ids() == folded
+        assert current(app) is thread
+        assert comments(app).cursor == cursor
+        await keys(pilot, "q", "j", "<CR>")  # q goes back too; a new thread forgets the old one
+        assert not app.is_screen_installed(thread)
+        second = current(app)
+        side_button(app, BACK_BUTTON)
+        side_button(app, FORWARD_BUTTON)
+        await settle(pilot)
+        assert current(app) is second
+        side_button(app, FORWARD_BUTTON)
+        await settle(pilot)
+        assert status(app) == "Nothing to go forward to"
 
 
 async def test_pending_keys_are_shown_and_cancelled(make_app: AppFactory) -> None:
@@ -346,6 +401,11 @@ async def test_link_picker(make_app: AppFactory, hn: FakeHN) -> None:
         await keys(pilot, "j", "<CR>")
         assert app.opened == ["https://b.example"]
         assert isinstance(current(app), ThreadScreen)
+        await keys(pilot, "gx")
+        side_button(app, BACK_BUTTON)  # closes the picker, like q
+        await settle(pilot)
+        assert isinstance(current(app), ThreadScreen)
+        assert app.opened == ["https://b.example"]
 
 
 async def test_upvote_asks_for_login_then_votes(make_app: AppFactory, hn: FakeHN) -> None:

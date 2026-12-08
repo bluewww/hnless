@@ -76,7 +76,12 @@ class HelpScreen(VimScreen[None]):
                 "",
                 "Counts work like in vim: 5j moves down 5, 3gt opens tab 3, 10G goes to "
                 "entry 10. You can change any key. Run hnless --dump-config to see how.",
-            )
+            ),
+            HelpRow(
+                "",
+                "With a mouse, click a tab to open it, double-click an entry to open or "
+                "fold it, and use the side buttons to go back and forward like in a browser.",
+            ),
         ]
         for context, description in CONTEXTS.items():
             bindings = keymap.keys_for(context)

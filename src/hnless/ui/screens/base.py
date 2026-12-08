@@ -106,6 +106,8 @@ class VimScreen(Screen[ResultT]):
         # Textual calls on_mount of every class in the MRO, subclasses first.
         # So subclasses set the focus with initial_focus() instead.
         self.watch(self.hn_app, "user", self._user_changed)
+        if not isinstance(self, ModalScreen):
+            self.hn_app.forget_forward()  # a new page, so nothing to go forward to
         self.initial_focus().focus()
 
     def initial_focus(self) -> Widget:

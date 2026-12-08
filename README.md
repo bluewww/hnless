@@ -85,6 +85,11 @@ Press `?` to see all keys. Type `:q` to quit.
 | `q` `<C-o>`, `gh` | all | go back, go to the front page |
 | `:q` `ZZ` | all | quit |
 
+You can also use a mouse: click a tab to open it, double-click an entry to open or fold it,
+and use the back and forward buttons on the side of the mouse like in a browser. Going back
+keeps the page, so forward brings it back as you left it. `:forward` does the same as the
+forward button, and you can bind a key to `forward`. Not every terminal sends the side buttons.
+
 When you write a reply, `Ctrl+S` sends it, `Ctrl+O` opens it in your editor, and `Esc` closes
 the dialog and keeps a draft.
 

@@ -181,6 +181,7 @@ ACTIONS: dict[str, str] = {
     "command_line": "Open the command line",
     "help": "Show key bindings",
     "back": "Go back (quit on the first screen)",
+    "forward": "Go forward again after going back",
     "quit": "Quit",
     "cancel": "Cancel pending keys and clear search highlighting",
     "search_forward": "Search forward in this view",
