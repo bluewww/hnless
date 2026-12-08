@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: MIT */
+/* SPDX-FileCopyrightText: 2026 bluewww */
+
+/* Layout. Colors come from the theme (see :colorscheme). */
+
+Screen {
+    layout: vertical;
+    background: $background;
+}
+
+/* Keep reader lines short enough to read. */
+#reader-frame {
+    height: 1fr;
+    align-horizontal: center;
+}
+ReaderView {
+    width: 1fr;
+    max-width: 104;
+}
+
+UserScreen #profile {
+    height: auto;
+    max-height: 9;
+    padding: 0 1 0 2;
+    border-bottom: solid $panel;
+}
+
+SearchScreen #query {
+    margin: 0 1;
+    border: tall $panel;
+    &:focus { border: tall $primary; }
+}
+
+/* Dialogs: login, reply, submit, link picker. */
+Dialog, VimModal {
+    align: center middle;
+    background: $background 60%;
+}
+#dialog {
+    width: 80%;
+    max-width: 100;
+    height: auto;
+    max-height: 90%;
+    padding: 1 2;
+    border: round $primary;
+    background: $surface;
+    & .title { text-style: bold; color: $text-primary; margin-bottom: 1; }
+    & .context { color: $text-muted; max-height: 6; margin-bottom: 1; }
+    & .error { color: $text-error; }
+    & .hint { color: $text-muted; margin-top: 1; }
+    & Input { margin-bottom: 1; }
+}

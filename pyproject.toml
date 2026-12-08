@@ -1,0 +1,100 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hnless"
+dynamic = ["version"]
+description = "Hacker News in the terminal, with vim keys"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "bluewww" }]
+requires-python = ">=3.11"
+keywords = ["hacker news", "tui", "terminal", "vim", "textual"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Internet :: WWW/HTTP",
+    "Typing :: Typed",
+]
+dependencies = [
+    "textual>=8.0",
+    "httpx[http2]>=0.27",
+    "platformdirs>=4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/bluewww/hnless"
+Issues = "https://github.com/bluewww/hnless/issues"
+
+[project.optional-dependencies]
+# Better article extraction for the reader. Without it, a simple
+# built-in extractor is used.
+reader = ["trafilatura>=1.12"]
+
+[project.scripts]
+hnless = "hnless.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-timeout>=2.3",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[tool.hatch.version]
+path = "src/hnless/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hnless"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # isort
+    "B",            # bugbear
+    "UP",           # pyupgrade
+    "SIM",          # simplify
+    "C4",           # comprehensions
+    "RUF",          # ruff-specific
+    "PT",           # pytest style
+    "ASYNC",        # async pitfalls
+    "PIE", "RET", "PTH",
+]
+ignore = [
+    "RUF001",  # the UI uses symbols like …, ▲ and ·
+    "RUF012",  # Textual class attributes like BINDINGS and CSS
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "S101"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+# Optional, and has no type hints.
+module = ["trafilatura", "trafilatura.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+timeout = 120
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
