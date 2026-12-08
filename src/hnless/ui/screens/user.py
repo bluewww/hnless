@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import ClassVar
 
 from rich.text import Text
-from textual import work
+from textual import on, work
 from textual.app import ComposeResult
 from textual.widgets import Static
 
@@ -133,6 +133,10 @@ class UserScreen(ItemListScreen):
         self.query_one(TitleBar).active_tab = tab
         self.workers.cancel_group(self, "user-more")
         self.load_tab()
+
+    @on(TitleBar.TabClicked)
+    def _tab_clicked(self, event: TitleBar.TabClicked) -> None:
+        self._switch(event.index)
 
     def action_next_tab(self, count: int | None = None) -> None:
         target = count - 1 if count else (self.tab + 1) % len(self.TABS)

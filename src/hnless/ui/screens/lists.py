@@ -170,6 +170,10 @@ class FeedScreen(ItemListScreen):
             self.items.set_entries([])
             self.load()
 
+    @on(TitleBar.TabClicked)
+    def _tab_clicked(self, event: TitleBar.TabClicked) -> None:
+        self.switch_feed(self.FEEDS[event.index])
+
     def action_next_tab(self, count: int | None = None) -> None:
         index = self.FEEDS.index(self.feed)
         target = count - 1 if count else (index + 1) % len(self.FEEDS)

@@ -65,7 +65,7 @@ Press `?` to see all keys. Type `:q` to quit.
 | `<C-e>` `<C-y>`, `zt` `zz` `zb` | all | scroll the view |
 | `H` `M` `L` | all | top, middle or bottom of the screen |
 | `/` `n` `N` | all | search in the current view |
-| `gt` `gT` `<Tab>`, `3gt` | feeds, user page | change tab |
+| `gt` `gT` `<Tab>`, `3gt` | feeds, user page | change tab (or click on a tab) |
 | `<CR>` `l` | lists | open the comments |
 | `o` `O` | lists, threads | open the link, or the HN page, in your browser |
 | `v` | lists, threads | read the article in the terminal |

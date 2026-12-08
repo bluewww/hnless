@@ -32,7 +32,7 @@ from hnless.ui.screens.reader import ReaderScreen
 from hnless.ui.screens.search import SearchScreen
 from hnless.ui.screens.thread import ThreadScreen
 from hnless.ui.screens.user import UserScreen
-from hnless.ui.widgets.bars import CommandInput, CommandLine, StatusLine
+from hnless.ui.widgets.bars import CommandInput, CommandLine, StatusLine, Tab
 from hnless.ui.widgets.comment_view import CommentView
 from hnless.ui.widgets.item_list import ItemList
 
@@ -185,6 +185,32 @@ async def test_tabs_switch_feeds_and_remember_position(make_app: AppFactory) -> 
         assert item_list(app).cursor == 3
         await keys(pilot, ":jobs<CR>")
         assert screen.feed.value == "jobs"
+
+
+async def test_clicking_a_tab_selects_it(make_app: AppFactory) -> None:
+    app = make_app()
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(pilot)
+        screen = current(app)
+        assert isinstance(screen, FeedScreen)
+        tabs = list(screen.query(Tab))
+        assert [str(tab.content) for tab in tabs[:3]] == ["Top", "New", "Best"]
+        await keys(pilot, "3j")
+        await pilot.click(tabs[5])
+        await settle(pilot)
+        assert screen.feed.value == "jobs"
+        assert status_line(app).mode == "JOBS"
+        assert [tab.has_class("-active") for tab in tabs] == [False] * 5 + [True]
+        assert app.focused is item_list(app)
+        await pilot.click(tabs[0])
+        await settle(pilot)
+        assert screen.feed.value == "top"
+        assert item_list(app).cursor == 3
+        await keys(pilot, "u")
+        assert isinstance(current(app), UserScreen)
+        await pilot.click(list(current(app).query(Tab))[1])
+        await settle(pilot)
+        assert all(item.is_comment for item in item_list(app).entries)
 
 
 async def test_pending_keys_are_shown_and_cancelled(make_app: AppFactory) -> None:

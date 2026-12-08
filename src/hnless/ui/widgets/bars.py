@@ -25,6 +25,18 @@ Severity = Literal["information", "warning", "error"]
 _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
+class Tab(Label):
+    """A tab in the title bar. A click on it selects it."""
+
+    def __init__(self, label: str, index: int, *, active: bool = False) -> None:
+        super().__init__(label, classes="tab -active" if active else "tab")
+        self.index = index
+
+    def on_click(self, event: events.Click) -> None:
+        event.stop()
+        self.post_message(TitleBar.TabClicked(self.index))
+
+
 class TitleBar(Horizontal):
     """The top bar: logo, tabs or a title, and the logged-in user."""
 
@@ -37,6 +49,7 @@ class TitleBar(Horizontal):
         & > Label { padding: 0 1; text-style: bold; }
         & > #logo { background: $primary-darken-2; }
         & > .tab { text-style: none; }
+        & > .tab:hover { background: $primary-lighten-1; }
         & > .tab.-active { background: $background; color: $text-primary; text-style: bold; }
         & > #title { width: 1fr; text-overflow: ellipsis; text-wrap: nowrap; }
         & > #user { dock: right; }
@@ -45,6 +58,13 @@ class TitleBar(Horizontal):
 
     active_tab: reactive[int] = reactive(0)
     user: reactive[str | None] = reactive(None)
+
+    class TabClicked(Message):
+        """A tab was clicked. The screen decides what selecting it means."""
+
+        def __init__(self, index: int) -> None:
+            super().__init__()
+            self.index = index
 
     def __init__(self, title: str = "", tabs: Sequence[str] = ()) -> None:
         super().__init__()
@@ -55,13 +75,13 @@ class TitleBar(Horizontal):
         yield Label("Y", id="logo")
         yield Label("Hacker News", id="brand")
         for index, tab in enumerate(self._tabs):
-            yield Label(tab, classes="tab -active" if index == self.active_tab else "tab")
+            yield Tab(tab, index, active=index == self.active_tab)
         yield Label(f"› {self._title}" if self._title and not self._tabs else "", id="title")
         yield Label("", id="user")
 
     def watch_active_tab(self, active: int) -> None:
-        for index, tab in enumerate(self.query(".tab")):
-            tab.set_class(index == active, "-active")
+        for tab in self.query(Tab):
+            tab.set_class(tab.index == active, "-active")
 
     def watch_user(self, user: str | None) -> None:
         self.query_one("#user", Label).update(user or "not logged in")
